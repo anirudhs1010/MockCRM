@@ -15,6 +15,14 @@ const requireAuth = async (req, res, next) => {
     // Verify token
     const decoded = jwt.verify(token, process.env.JWT_SECRET || 'your-secret-key');
     // console.log('Decoded token:', decoded);
+
+    // Check Redis for active session
+    if (req.app.locals.redisClient) {
+      const sessionData = await req.app.locals.redisClient.get(token);
+      if (!sessionData) {
+        return res.status(401).json({ error: 'Session expired or invalid' });
+      }
+    }
     
     // Fetch full user data from database
     const userResult = await pool.query(

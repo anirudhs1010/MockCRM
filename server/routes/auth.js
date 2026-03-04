@@ -50,13 +50,25 @@ router.post('/register', async (req, res) => {
       { expiresIn: '24h' }
     );
 
+    const userObj = {
+      id: updatedUser.id,
+      email: updatedUser.email,
+      name: updatedUser.name,
+      role: updatedUser.role
+    };
+
+    // Store session in Redis
+    try {
+      await req.app.locals.redisClient.set(token, JSON.stringify(userObj), {
+        EX: 24 * 60 * 60 // 24 hours
+      });
+    } catch (redisErr) {
+      console.error('Redis session storage error:', redisErr);
+      // Decide if you want to fail registration or let it pass if Redis fails
+    }
+
     res.status(200).json({
-      user: {
-        id: updatedUser.id,
-        email: updatedUser.email,
-        name: updatedUser.name,
-        role: updatedUser.role
-      },
+      user: userObj,
       token
     });
   } catch (error) {
@@ -171,13 +183,24 @@ router.post('/login', async (req, res) => {
       { expiresIn: '24h' }
     );
 
+    const userObj = {
+      id: user.id,
+      email: user.email,
+      name: user.name,
+      role: user.role
+    };
+
+    // Store session in Redis
+    try {
+      await req.app.locals.redisClient.set(token, JSON.stringify(userObj), {
+        EX: 24 * 60 * 60 // 24 hours
+      });
+    } catch (redisErr) {
+      console.error('Redis session storage error:', redisErr);
+    }
+
     res.json({
-      user: {
-        id: user.id,
-        email: user.email,
-        name: user.name,
-        role: user.role
-      },
+      user: userObj,
       token
     });
   } catch (error) {
@@ -208,8 +231,18 @@ router.get('/verify', requireAuth, async (req, res) => {
 // Logout user
 router.post('/logout', requireAuth, async (req, res) => {
   try {
-    // In a more sophisticated system, you might want to blacklist the token
-    // For now, we'll just return success - the client will remove the token
+    // Extract token from header
+    const authHeader = req.headers.authorization;
+    if (authHeader && authHeader.startsWith('Bearer ')) {
+      const token = authHeader.substring(7);
+      // Remove token from Redis
+      try {
+        await req.app.locals.redisClient.del(token);
+      } catch (redisErr) {
+        console.error('Redis token deletion error:', redisErr);
+      }
+    }
+
     res.json({ message: 'Logged out successfully' });
   } catch (error) {
     console.error('Logout error:', error);
