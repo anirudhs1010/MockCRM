@@ -13,7 +13,14 @@ describe('JWT Middleware', () => {
   beforeEach(() => {
     req = {
       headers: {},
-      user: null
+      user: null,
+      app: {
+        locals: {
+          redisClient: {
+            get: jest.fn().mockResolvedValue('{"some":"data"}')
+          }
+        }
+      }
     };
     res = {
       status: jest.fn().mockReturnThis(),
